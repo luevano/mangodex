@@ -111,7 +111,7 @@ func (c *DexClient) Request(ctx context.Context, method, url string, body io.Rea
 	if err != nil {
 		return nil, fmt.Errorf("mangodex: %s %s: %w", method, url, err)
 	}
-	req.Header = c.header
+	req.Header = c.header.Clone()
 	path := req.URL.Path
 
 	// MangaDex@Home nodes and reports don't count

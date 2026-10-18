@@ -201,3 +201,26 @@ func TestAtHomeServerInterval(t *testing.T) {
 		t.Errorf("3 requests took %s, wanted at least 600ms", elapsed)
 	}
 }
+
+func TestRequestHeaderNotShared(t *testing.T) {
+	c, err := NewDexClient(DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		r.Header.Set("X-Changed", "1")
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: r}, nil
+	})}
+	resp, err := c.Request(context.Background(), http.MethodGet, "https://example.test/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if c.header.Get("X-Changed") != "" {
+		t.Error("a request changed the client's header")
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
