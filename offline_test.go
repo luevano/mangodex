@@ -224,3 +224,36 @@ func TestRequestHeaderNotShared(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestVolumeResponseArrays(t *testing.T) {
+	tests := map[string]struct {
+		body     string
+		volumes  int
+		chapters int
+	}{
+		"objects":       {`{"result":"ok","volumes":{"1":{"volume":"1","count":2,"chapters":{"1":{"chapter":"1","id":"a"},"2":{"chapter":"2","id":"b"}}}}}`, 1, 2},
+		"empty":         {`{"result":"ok","volumes":[]}`, 0, 0},
+		"volume array":  {`{"result":"ok","volumes":[{"volume":"0","count":1,"chapters":{"none":{"chapter":"none","id":"5852534a-44f9-4823-bbbf-ad06b63f4f0a","isUnavailable":false,"others":[],"count":1}}}]}`, 1, 1},
+		"chapter array": {`{"result":"ok","volumes":{"none":{"volume":"none","count":2,"chapters":[{"chapter":"0","id":"a"},{"chapter":"1","id":"b"}]}}}`, 1, 2},
+	}
+	for name, tt := range tests {
+		var res VolumeResponse
+		if err := json.Unmarshal([]byte(tt.body), &res); err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(res.Volumes) != tt.volumes {
+			t.Errorf("%s: wanted %d volumes, got %d", name, tt.volumes, len(res.Volumes))
+		}
+		chapters := 0
+		for key, volume := range res.Volumes {
+			if key != volume.Volume {
+				t.Errorf("%s: volume %q keyed as %q", name, volume.Volume, key)
+			}
+			chapters += len(volume.Chapters)
+		}
+		if chapters != tt.chapters {
+			t.Errorf("%s: wanted %d chapters, got %d", name, tt.chapters, chapters)
+		}
+	}
+}

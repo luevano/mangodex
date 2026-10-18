@@ -21,24 +21,24 @@ type VolumeResponse struct {
 type VolumeList map[string]*Volume
 
 func (v *VolumeList) UnmarshalJSON(data []byte) error {
-	// Try to unmarshal directly into the type
 	var volumes map[string]*Volume
 	if err := json.Unmarshal(data, &volumes); err == nil {
 		*v = volumes
 		return nil
 	}
 
-	// Then try to unmarshal into a list of volumes (no volumes found)
-	var noVolumes []any
-	if err := json.Unmarshal(data, &noVolumes); err == nil {
-		if len(noVolumes) != 0 {
-			return fmt.Errorf("decode volume list: expected 0 volumes, got %d", len(noVolumes))
-		}
-		*v = map[string]*Volume{}
-		return nil
+	// the api sends a json array instead of an object when the keys are sequential ("0", "1", ...)
+	var list []*Volume
+	if err := json.Unmarshal(data, &list); err != nil {
+		return fmt.Errorf("decode volume list: unexpected json %.100s", data)
 	}
-
-	return fmt.Errorf("decode volume list: unexpected json %.100s", data)
+	*v = make(map[string]*Volume, len(list))
+	for _, volume := range list {
+		if volume != nil {
+			(*v)[volume.Volume] = volume
+		}
+	}
+	return nil
 }
 
 // VolumeService : Provides volume services provided by the API (manga/id/aggregate).
@@ -54,24 +54,22 @@ type Volume struct {
 type VolumeChapterList map[string]VolumeChapter
 
 func (v *VolumeChapterList) UnmarshalJSON(data []byte) error {
-	// Try to unmarshal directly into the type
 	var chapters map[string]VolumeChapter
 	if err := json.Unmarshal(data, &chapters); err == nil {
 		*v = chapters
 		return nil
 	}
 
-	// Then try to unmarshal into a list of chapters (only one chapter is found)
-	var oneChapter []VolumeChapter
-	if err := json.Unmarshal(data, &oneChapter); err == nil {
-		if len(oneChapter) != 1 {
-			return fmt.Errorf("decode volume chapter list: expected 1 chapter, got %d", len(oneChapter))
-		}
-		*v = map[string]VolumeChapter{oneChapter[0].Chapter: oneChapter[0]}
-		return nil
+	// same as VolumeList: sequential keys come as an array
+	var list []VolumeChapter
+	if err := json.Unmarshal(data, &list); err != nil {
+		return fmt.Errorf("decode volume chapter list: unexpected json %.100s", data)
 	}
-
-	return fmt.Errorf("decode volume chapter list: unexpected json %.100s", data)
+	*v = make(map[string]VolumeChapter, len(list))
+	for _, chapter := range list {
+		(*v)[chapter.Chapter] = chapter
+	}
+	return nil
 }
 
 // VolumeChapter: Chapter data specific to the volumes list. This is different to the actual Chapter data.
