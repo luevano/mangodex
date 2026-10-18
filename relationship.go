@@ -12,7 +12,7 @@ type Relationship struct {
 	ID         uuid.UUID        `json:"id"`
 	Type       RelationshipType `json:"type"`
 	Related    *MangaRelation   `json:"related"`
-	Attributes interface{}      `json:"attributes"`
+	Attributes any              `json:"attributes"`
 }
 
 func (a *Relationship) UnmarshalJSON(data []byte) error {
